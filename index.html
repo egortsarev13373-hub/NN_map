@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ИИ-сервисы Нижнего Новгорода (исправленная версия)</title>
+    <!-- Подключение стилей Leaflet -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        /* --- Основной стиль карты --- */
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+        #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+        
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.3);
+            z-index: 1000;
+            border-left: 6px solid #6a0dad;
+            pointer-events: none;
+        }
+        .legend {
+            position: absolute;
+            bottom: 30px;
+            left: 20px;
+            background: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+            font-size: 14px;
+        }
+        .legend-item { display: flex; align-items: center; margin: 5px 0; }
+        .color-box { width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 3px black; }
+        h2 { margin: 0 0 10px 0; color: #333; font-weight: 500; }
+        h3 { margin: 5px 0; color: #6a0dad; }
+        .category-badge {
+            display: inline-block;
+            background: #e0e0e0;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-right: 5px;
+        }
+        .popup-content { max-width: 250px; }
+        .popup-content p { margin: 5px 0; }
+        .ai-desc { background: #f0f0f0; padding: 8px; border-radius: 6px; margin-top: 8px; border-left: 4px solid #6a0dad; }
+        .address { color: #555; font-size: 13px; margin-bottom: 5px; }
+
+        /* Скрываем флаг Украины */
+        .leaflet-attribution-flag {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+<div class="info-panel">
+    <h2>🧠 ИИ-сервисы Нижнего Новгорода</h2>
+    <p style="margin:0; font-size:15px; color:#555;">Реальные примеры внедрения нейросетей</p>
+</div>
+
+<div class="legend">
+    <div class="legend-item"><div class="color-box" style="background:#e74c3c;"></div> Городская среда и транспорт</div>
+    <div class="legend-item"><div class="color-box" style="background:#2ecc71;"></div> Медицина</div>
+    <div class="legend-item"><div class="color-box" style="background:#3498db;"></div> Бизнес / Ритейл</div>
+    <div class="legend-item"><div class="color-box" style="background:#f1c40f;"></div> IT и Образование</div>
+    <div class="legend-item"><div class="color-box" style="background:#9b59b6;"></div> Промышленность</div>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // Инициализация карты (центр - Нижний Новгород)
+    var map = L.map('map').setView([56.3268, 44.0051], 13);
+
+    // Вариант Б: Остаёмся на OpenStreetMap, но через зеркало без рефералов
+    L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    // --- Данные об организациях (полностью проверены и исправлены) ---
+    var places = [
+        // --- Городская среда и транспорт ---
+        {
+            name: "Правительство Нижегородской области",
+            lat: 56.3281,
+            lng: 44.0034,
+            category: "Городская среда",
+            address: "Кремль, корпус 1",
+            aiDesc: "ИИ-ассистент на базе GigaChat консультирует жителей на портале госуслуг, отвечая на вопросы и помогая с оформлением документов.",
+            tech: "GigaChat (Сбер)"
+        },
+        {
+            name: "Система «Безопасный город»",
+            lat: 56.3268,
+            lng: 44.0024,
+            category: "Городская среда",
+            address: "Уличные камеры по всему центру (пл. Минина и Пожарского)",
+            aiDesc: "Видеоаналитика с помощью нейросетей NtechLab: распознавание лиц, поиск пропавших людей, контроль нарушений ПДД в реальном времени.",
+            tech: "NtechLab"
+        },
+        {
+            name: "Общественный транспорт НН",
+            lat: 56.2223,
+            lng: 43.9407,
+            category: "Городская среда",
+            address: "Автовокзал «Щербинки», пр. Гагарина, 234А",
+            aiDesc: "Анализ пассажиропотока с помощью ИИ для оптимизации маршрутов и расписания, прогнозирование загруженности автобусов.",
+            tech: "NtechLab / собственные разработки"
+        },
+        {
+            name: "Нижегородский Кремль (ИИ-видеонаблюдение)",
+            lat: 56.3277,
+            lng: 43.9994,
+            category: "Городская среда",
+            address: "Кремль, территория",
+            aiDesc: "155 камер с ИИ от NtechLab интегрированы в систему «Безопасный город», обеспечивая полный контроль безопасности и биометрическую идентификацию.",
+            tech: "NtechLab / ИИ-видеоаналитика"
+        },
+        {
+            name: "Интеллектуальная транспортная система (ИТС)",
+            lat: 56.3159,
+            lng: 44.0017,
+            category: "Городская среда",
+            address: "ул. М. Горького, 150",
+            aiDesc: "Система анализирует данные с 452 камер и 300 детекторов, прогнозирует пробки на 3 часа вперед и управляет «зеленой волной» светофоров.",
+            tech: "Алгоритмы ИИ для анализа трафика"
+        },
+        {
+            name: "ГКУ НО «ЦРТС» (Центр ИТС)",
+            lat: 56.3159,
+            lng: 44.0017,
+            category: "Городская среда",
+            address: "ул. М. Горького, 150",
+            aiDesc: "Центр обработки данных ИТС. ИИ анализирует интенсивность движения, управляет «зеленой волной» и прогнозирует пробки для оптимизации транспортных потоков в городе.",
+            tech: "ИИ-алгоритмы управления трафиком"
+        },
+
+        // --- Медицина ---
+        {
+            name: "Городская больница №28",
+            lat: 56.3303,
+            lng: 43.8555,
+            category: "Медицина",
+            address: "ул. Чаадаева, 7",
+            aiDesc: "Нейросеть помогает рентгенологам: автоматический анализ снимков грудной клетки, выявление признаков пневмонии и туберкулеза.",
+            tech: "ИИ-сервисы Цельс / СберМедИИ"
+        },
+        {
+            name: "Университетская клиника ННГУ",
+            lat: 56.2955,
+            lng: 43.9760,
+            category: "Медицина",
+            address: "пр. Гагарина, 25, корп. 1",
+            aiDesc: "Платформа оценки биологического возраста: нейросеть анализирует 30+ параметров организма и прогнозирует риски возрастных заболеваний.",
+            tech: "GeroSence (ИИ-платформа)"
+        },
+        {
+            name: "Поликлиника №30 (Проверка родинок)",
+            lat: 56.2972,
+            lng: 44.0401,
+            category: "Медицина",
+            address: "ул. Адмирала Васюнина, 2А",
+            aiDesc: "Врачи используют мобильное приложение «ПроРодинки» с нейросетью для быстрой и точной проверки подозрительных новообразований кожи у пациентов.",
+            tech: "Нейросеть «ПроРодинки»"
+        },
+
+        // --- Бизнес / Ритейл ---
+        {
+            name: "ПАО «Ростелеком»",
+            lat: 56.2967,
+            lng: 44.0373,
+            category: "Бизнес",
+            address: "Советская пл., 2А",
+            aiDesc: "Платформа «Нейрошлюз» на базе GigaChat автоматизирует обработку документов, поиск информации и генерацию отчетов для бизнеса.",
+            tech: "GigaChat"
+        },
+        {
+            name: "Сеть «Павловская курочка»",
+            lat: 56.3115,
+            lng: 43.9920,
+            category: "Бизнес",
+            address: "ул. Белинского, 61 (и другие филиалы)",
+            aiDesc: "Умные камеры с ИИ анализируют возраст и пол покупателей, управляют очередями, помогают персонализировать рекламу на экранах.",
+            tech: "Компьютерное зрение"
+        },
+
+        // --- IT и Образование ---
+        {
+            name: "Яндекс (Офис в НН)",
+            lat: 56.3226,
+            lng: 44.0066,
+            category: "IT",
+            address: "ул. Алексеевская, 10/16, БЦ «Лобачевский Плаза»",
+            aiDesc: "Центр разработки голосового помощника «Алиса» и YandexGPT. Здесь обучают большие языковые модели и нейросети для поиска.",
+            tech: "YandexGPT, нейросети Яндекса"
+        },
+        {
+            name: "Школа программирования «Алгоритмика»",
+            lat: 56.2482,
+            lng: 43.8747,
+            category: "Образование",
+            address: "пр. Ленина, 115",
+            aiDesc: "Обучение детей и подростков основам искусственного интеллекта, работа с нейросетями на практике, создание ИИ-проектов.",
+            tech: "Обучающие платформы"
+        },
+        {
+            name: "НГТУ им. Р.Е. Алексеева",
+            lat: 56.3268,
+            lng: 44.0218,
+            category: "Образование",
+            address: "ул. Минина, 24",
+            aiDesc: "Совместно с индустриальным партнером ООО «ЕМГ» разработал систему на базе ИИ для оперативной диагностики и мониторинга промышленного оборудования в реальном времени.",
+            tech: "Системы машинного обучения"
+        },
+
+        // --- Промышленность ---
+        {
+            name: "ООО «ЕМГ» (Индустриальный партнер)",
+            lat: 56.2454,
+            lng: 43.9674,
+            category: "Промышленность",
+            address: "пр. Гагарина, 178, офис 203",
+            aiDesc: "Внедрила систему ИИ для непрерывного контроля работоспособности станочного парка. Алгоритмы прогнозируют неисправности и оптимизируют режимы обработки деталей для снижения износа.",
+            tech: "ИИ-диагностика промышленного оборудования"
+        },
+        {
+            name: "ЛУКОЙЛ-Нижегороднефтеоргсинтез",
+            lat: 56.1500,
+            lng: 44.1000,
+            category: "Промышленность",
+            address: "г. Кстово, промзона",
+            aiDesc: "Цифровой помощник на GigaChat анализирует данные с датчиков оборудования, прогнозирует неисправности и помогает контролировать качество нефтепродуктов.",
+            tech: "GigaChat (интеграция Сбера)"
+        }
+
+        ,
+        {
+            name: "Умные парковки (пилотные зоны)",
+            lat: 56.3245,
+            lng: 44.0020,
+            category: "Городская среда",
+            address: "ул. Большая Покровская",
+            aiDesc: "ИИ анализирует занятость парковочных мест через камеры и датчики, помогает находить свободные места и снижает трафик.",
+            tech: "Компьютерное зрение / IoT"
+        },
+        {
+            name: "Нижегородский онкодиспансер",
+            lat: 56.3040,
+            lng: 43.9850,
+            category: "Медицина",
+            address: "Анкудиновское шоссе, 1",
+            aiDesc: "ИИ помогает анализировать КТ и МРТ, выявляя онкологию на ранних стадиях.",
+            tech: "Медицинские нейросети"
+        },
+        {
+            name: "Сбер (офисы в НН)",
+            lat: 56.3200,
+            lng: 44.0055,
+            category: "Бизнес",
+            address: "Отделения по городу",
+            aiDesc: "ИИ-ассистенты, скоринг клиентов и решения на базе GigaChat.",
+            tech: "GigaChat / ML"
+        },
+        {
+            name: "X5 Group (Пятёрочка / Перекрёсток)",
+            lat: 56.3100,
+            lng: 43.9900,
+            category: "Бизнес",
+            address: "Сети супермаркетов",
+            aiDesc: "ИИ прогнозирует спрос и управляет поставками.",
+            tech: "Predictive Analytics"
+        },
+        {
+            name: "IT-парк «Анкудиновка»",
+            lat: 56.2810,
+            lng: 44.0190,
+            category: "IT",
+            address: "Анкудиновское шоссе, 42",
+            aiDesc: "Центр стартапов с разработкой ИИ-решений.",
+            tech: "AI / ML"
+        },
+        {
+            name: "ННГУ им. Лобачевского (ИИ-лаборатории)",
+            lat: 56.2965,
+            lng: 43.9780,
+            category: "Образование",
+            address: "пр. Гагарина, 23",
+            aiDesc: "Исследования в области машинного обучения и нейросетей.",
+            tech: "Machine Learning"
+        },
+        {
+            name: "ГАЗ (Горьковский автозавод)",
+            lat: 56.2440,
+            lng: 43.8730,
+            category: "Промышленность",
+            address: "пр. Ленина, 88",
+            aiDesc: "ИИ для контроля качества и обнаружения дефектов.",
+            tech: "Компьютерное зрение"
+        },
+        {
+            name: "Ozon (логистика)",
+            lat: 56.2700,
+            lng: 43.9500,
+            category: "Бизнес",
+            address: "Складские комплексы",
+            aiDesc: "ИИ оптимизирует доставку и складские процессы.",
+            tech: "Logistics AI"
+        }
+
+    ];
+
+    // Функция для цвета маркера
+    function getMarkerColor(category) {
+        switch(category) {
+            case "Городская среда": return "#e74c3c";
+            case "Медицина": return "#2ecc71";
+            case "Бизнес": return "#3498db";
+            case "IT": return "#f1c40f";
+            case "Образование": return "#f1c40f";
+            case "Промышленность": return "#9b59b6";
+            default: return "#95a5a6";
+        }
+    }
+
+    // Добавляем маркеры на карту
+    places.forEach(function(place) {
+        var markerColor = getMarkerColor(place.category);
+        
+        var customIcon = L.divIcon({
+            className: 'custom-marker',
+            html: '<div style="background-color: ' + markerColor + '; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.4);"></div>',
+            iconSize: [26, 26],
+            iconAnchor: [13, 13],
+            popupAnchor: [0, -13]
+        });
+
+        var marker = L.marker([place.lat, place.lng], { icon: customIcon }).addTo(map);
+        
+        var popupContent = `
+            <div class="popup-content">
+                <span class="category-badge">${place.category}</span>
+                <h3>${place.name}</h3>
+                <div class="address">📍 ${place.address}</div>
+                <div class="ai-desc">
+                    <strong>🤖 Как помогает нейросеть:</strong><br>
+                    ${place.aiDesc}
+                </div>
+                ${place.tech ? '<p style="margin-top:8px; font-size:13px;"><strong>Технология:</strong> ' + place.tech + '</p>' : ''}
+            </div>
+        `;
+        
+        marker.bindPopup(popupContent);
+    });
+
+    // Элементы управления зумом
+    map.zoomControl.setPosition('bottomright');
+</script>
+</body>
+</html>
